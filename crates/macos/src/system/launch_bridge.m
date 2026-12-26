@@ -122,6 +122,17 @@ static BOOL bundleIsShownAs(NSBundle *bundle, NSString *requested) {
     return NO;
 }
 
+/// Name-based application lookup. `fullPathForApplication:` is deprecated in
+/// macOS 11 in favour of `URLForApplicationWithBundleIdentifier:`, which only
+/// accepts a bundle identifier, so the non-deprecated replacement cannot serve
+/// a name lookup; keep the call and silence the warning for this helper only.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+static NSString *installedApplicationPath(NSWorkspace *workspace, NSString *identifier) {
+    return [workspace fullPathForApplication:identifier];
+}
+#pragma clang diagnostic pop
+
 /// The application the user knows by `requested` in their own language, such as
 /// `Calculadora` for `Calculator.app`: `fullPathForApplication:` knows only the
 /// bundle file name, so translated names are read from each bundle's `InfoPlist`.
@@ -305,7 +316,7 @@ bool agent_desktop_open_application(
                 return true;
             }
             if (documents.count > 0 && ![request[@"bundle_id"] boolValue]) {
-                NSString *path = [workspace fullPathForApplication:identifier]
+                NSString *path = installedApplicationPath(workspace, identifier)
                     ?: applicationPathForDisplayName(identifier);
                 NSURL *installed = path == nil ? nil :
                     [[NSURL fileURLWithPath:path] URLByResolvingSymlinksInPath];
@@ -323,7 +334,7 @@ bool agent_desktop_open_application(
             if ([request[@"bundle_id"] boolValue]) {
                 url = [workspace URLForApplicationWithBundleIdentifier:identifier];
             } else {
-                NSString *path = [workspace fullPathForApplication:identifier]
+                NSString *path = installedApplicationPath(workspace, identifier)
                     ?: applicationPathForDisplayName(identifier);
                 if (path != nil) {
                     url = [NSURL fileURLWithPath:path];
